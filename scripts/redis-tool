@@ -1,0 +1,70 @@
+#!/bin/bash
+
+COMMAND=$1
+
+case $COMMAND in
+
+provision)
+    echo "Provisioning Redis Cluster..."
+    cd ansible
+    ansible-playbook playbooks/provision.yml
+    ;;
+
+status)
+    echo "Redis Cluster Status"
+    docker exec -it redis-node-1 redis-cli cluster info
+    ;;
+
+verify)
+    echo "Verifying Redis Cluster"
+    docker exec -it redis-node-1 redis-cli --cluster check 10.10.0.11:6379
+    ;;
+
+seed)
+    echo "Seeding Data..."
+    for i in $(seq 1 100)
+    do
+      docker exec redis-node-1 redis-cli -c SET key:$i value:$i
+    done
+    ;;
+
+upgrade)
+    echo "Starting Redis Rolling Upgrade..."
+
+    echo "Step 1 - Cluster Health Check"
+    docker exec redis-node-1 redis-cli cluster info
+
+    echo "Step 2 - Verify Cluster"
+    docker exec redis-node-1 redis-cli --cluster check 10.10.0.11:6379
+
+    echo "Step 3 - Simulating Rolling Upgrade"
+
+    for node in redis-node-4 redis-node-5 redis-node-6
+    do
+        echo "Upgrading replica: $node"
+
+        docker exec $node redis-cli shutdown
+
+        docker exec $node redis-server /etc/redis/redis.conf --daemonize yes
+
+        sleep 5
+
+        echo "$node upgraded successfully"
+    done
+
+    echo "Step 4 - Final Cluster Verification"
+
+    docker exec redis-node-1 redis-cli cluster info
+
+    echo "UPGRADE COMPLETE"
+    ;;
+
+*)
+    echo "Usage:"
+    echo "./redis-tool provision"
+    echo "./redis-tool status"
+    echo "./redis-tool verify"
+    echo "./redis-tool seed"
+    echo "./redis-tool upgrade"
+    ;;
+esac

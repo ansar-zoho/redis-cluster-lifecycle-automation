@@ -1,0 +1,34 @@
+- name: Update apt packages
+  apt:
+    update_cache: yes
+
+- name: Install Redis
+  apt:
+    name: redis-server
+    state: present
+
+- name: Create Redis data directory
+  file:
+    path: /var/lib/redis
+    state: directory
+    mode: '0755'
+
+- name: Configure Redis
+  copy:
+    dest: /etc/redis/redis.conf
+    content: |
+      bind 0.0.0.0
+      port 6379
+      protected-mode no
+
+      cluster-enabled yes
+      cluster-config-file nodes.conf
+      cluster-node-timeout 5000
+
+      appendonly yes
+
+      dir /var/lib/redis
+
+- name: Start Redis manually
+  shell: |
+    redis-server /etc/redis/redis.conf --daemonize yes
